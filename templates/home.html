@@ -1,0 +1,89 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+    <meta name="csrf-token" content="{{ csrf_token }}">
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <meta name="theme-color" content="#172554">
+    <meta name="description" content="MediRoute is an educational emergency ambulance and hospital coordination platform.">
+    <title>MediRoute | Emergency Ambulance Coordination</title>
+    <link rel="stylesheet" href="{{ url_for('static', filename='css/style.css') }}">
+</head>
+<body class="home-page">
+    <nav class="navbar home-navbar" aria-label="Main navigation">
+        <a class="brand" href="{{ url_for('home') }}" aria-label="MediRoute home">Medi<span>Route</span><small>EMERGENCY COORDINATION</small></a>
+        <div class="nav-links">
+            <a href="{{ url_for('login') }}">Patient Login</a>
+            <a href="{{ url_for('register') }}">Create Account</a>
+            <a href="{{ url_for('driver_login') }}">Driver Login</a>
+            <a class="nav-cta" href="{{ url_for('driver_register') }}">Join as Driver</a>
+        </div>
+    </nav>
+
+    <header class="hero home-hero">
+        <div class="hero-inner">
+            <div class="hero-eyebrow"><span class="pulse-dot"></span> SMART EMERGENCY COORDINATION</div>
+            <h1>Emergency help,<br><span>coordinated smarter.</span></h1>
+            <p>Connect patients with nearby available ambulances, coordinate drivers, and follow accepted requests on a live map.</p>
+            <div class="hero-actions">
+                <a class="btn hero-primary" href="{{ url_for('login') }}">Patient Login <span aria-hidden="true">→</span></a>
+                <a class="btn btn-secondary hero-secondary" href="{{ url_for('register') }}">Create Patient Account</a>
+            </div>
+            <div class="hero-caption">A clearer way to coordinate emergency transport.</div>
+        </div>
+        <div class="hero-orb hero-orb-one" aria-hidden="true"></div>
+        <div class="hero-orb hero-orb-two" aria-hidden="true"></div>
+    </header>
+
+    <main class="home-main">
+        <section class="home-intro">
+            <span class="section-kicker">ONE PLATFORM, CONNECTED ROLES</span>
+            <h2>Designed to bring every part together.</h2>
+            <p>Choose the portal that matches your role to get started.</p>
+        </section>
+        <section class="portal-grid" aria-label="MediRoute portals">
+            <article class="portal-card patient-portal">
+                <div class="portal-icon" aria-hidden="true">＋</div>
+                <div class="portal-label">FOR PATIENTS</div>
+                <h3>Patient Portal</h3>
+                <p>Request an ambulance, view nearby available vehicles, track accepted requests and explore nearby hospitals.</p>
+                <div class="portal-actions">
+                    <a class="btn" href="{{ url_for('login') }}">Patient Login <span aria-hidden="true">→</span></a>
+                    <a class="text-link" href="{{ url_for('register') }}">Create a patient account</a>
+                </div>
+            </article>
+            <article class="portal-card driver-portal">
+                <div class="portal-icon driver-icon" aria-hidden="true">✚</div>
+                <div class="portal-label">FOR AMBULANCE DRIVERS</div>
+                <h3>Driver Portal</h3>
+                <p>Manage your availability, share your location while on duty, respond to assignments and update trip progress.</p>
+                <div class="portal-actions">
+                    <a class="btn btn-secondary" href="{{ url_for('driver_login') }}">Driver Login <span aria-hidden="true">→</span></a>
+                    <a class="text-link" href="{{ url_for('driver_register') }}">Register as a driver</a>
+                </div>
+            </article>
+        </section>
+
+        <section class="home-how">
+            <div><span class="section-kicker">SIMPLE WORKFLOW</span><h2>From request to coordination.</h2></div>
+            <div class="workflow-grid">
+                <div class="workflow-step"><span>01</span><h3>Request</h3><p>Patients submit an emergency request with their location and details.</p></div>
+                <div class="workflow-step"><span>02</span><h3>Coordinate</h3><p>Available drivers can receive and respond to ambulance assignments.</p></div>
+                <div class="workflow-step"><span>03</span><h3>Follow</h3><p>Track request progress and view relevant hospital information.</p></div>
+            </div>
+        </section>
+
+        <section class="safety-notice">
+            <div class="safety-mark" aria-hidden="true">!</div>
+            <div><strong>Important safety notice</strong><p>MediRoute is an educational prototype and does not dispatch real ambulances. For an actual emergency in India, call <strong>112</strong> or your local emergency service.</p></div>
+        </section>
+        <div class="admin-access"><a href="{{ url_for('admin_login') }}">Administrator access</a></div>
+    </main>
+
+    <footer class="footer home-footer">
+        <a class="brand" href="{{ url_for('home') }}">Medi<span>Route</span></a>
+        <p>Smart Emergency Coordination</p>
+        <small>© 2026 MediRoute. Academic project demonstration.</small>
+    </footer>
+</body>
+</html>

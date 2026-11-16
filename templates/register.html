@@ -1,0 +1,123 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+    <meta name="csrf-token" content="{{ csrf_token }}">
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+
+    <title>Register | MediRoute</title>
+
+    <link rel="stylesheet"
+          href="{{ url_for('static', filename='css/style.css') }}">
+</head>
+
+<body>
+<a class="home-nav-button" href="{{ url_for('home') }}" aria-label="Go to home page">⌂ Home</a>
+
+
+    <div class="auth-container">
+
+        <div class="auth-card">
+
+            <!-- Logo -->
+            <div class="brand">
+                Medi<span>Route</span>
+            </div>
+
+            <!-- Heading -->
+            <div class="auth-heading">
+                <h2>Create Account</h2>
+                <p class="auth-subtitle">
+                    Register to access MediRoute emergency services.
+                </p>
+            </div>
+
+            <!-- Error message -->
+            {% if error %}
+                <div class="error">
+                    {{ error }}
+                </div>
+            {% endif %}
+
+            <!-- Registration form -->
+            <div class="register-form">
+
+                <form method="POST" action="{{ url_for('register') }}">
+<input type="hidden" name="csrf_token" value="{{ csrf_token }}">
+
+                    <div class="form-group">
+                        <label for="name">Full Name</label>
+                        <input
+                            type="text"
+                            id="name"
+                            name="name"
+                            placeholder="Enter your full name"
+                            autocomplete="name"
+                            maxlength="100"
+                            required>
+                    </div>
+
+                    <div class="form-group">
+                        <label for="email">Email Address</label>
+                        <input
+                            type="email"
+                            id="email"
+                            name="email"
+                            placeholder="Enter your email address"
+                            autocomplete="email"
+                            maxlength="150"
+                            required>
+                    </div>
+
+                    <div class="form-group">
+                        <label for="phone">Phone Number</label>
+                        <input
+                            type="tel"
+                            id="phone"
+                            name="phone"
+                            placeholder="Enter 10-digit mobile number"
+                            autocomplete="tel-national"
+                            inputmode="numeric"
+                            pattern="[6-9][0-9]{9}"
+                            title="Enter a valid 10-digit Indian mobile number starting with 6, 7, 8, or 9"
+                            minlength="10"
+                            maxlength="10">
+                    </div>
+
+                    <div class="form-group">
+                        <label for="password">Password</label>
+                        <input
+                            type="password"
+                            id="password"
+                            name="password"
+                            placeholder="Create a password"
+                            autocomplete="new-password"
+                            minlength="8"
+                            maxlength="128"
+                            required>
+                    </div>
+
+                    <div class="form-button">
+                        <button type="submit">
+                            Create Account
+                        </button>
+                    </div>
+
+                </form>
+
+            </div>
+
+            <!-- Login link -->
+            <div class="auth-footer">
+                <p>
+                    Already have an account?
+                    <a href="{{ url_for('login') }}">Login here</a>
+                </p>
+            </div>
+
+        </div>
+
+    </div>
+
+</body>
+</html>

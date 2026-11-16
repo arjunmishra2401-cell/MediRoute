@@ -1,0 +1,141 @@
+<!doctype html>
+<html lang="en">
+<head>
+    <meta name="csrf-token" content="{{ csrf_token }}">
+  <meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1">
+  <title>Nearby Hospitals | MediRoute</title>
+  <link rel="stylesheet" href="{{ url_for('static', filename='css/style.css') }}">
+  <link rel="stylesheet" href="https://unpkg.com/leaflet@1.9.4/dist/leaflet.css" crossorigin="">
+  <style>
+    .hospital-tools{display:flex;gap:12px;align-items:center;flex-wrap:wrap;margin:16px 0}
+    .hospital-tools select{padding:11px 14px;border:1px solid #d6deea;border-radius:10px;background:#fff}
+    #hospitalMap{height:430px;border-radius:16px;margin:18px 0;z-index:1}
+    .hospital-grid{display:grid;grid-template-columns:repeat(auto-fit,minmax(260px,1fr));gap:14px;margin-top:18px}
+    .hospital-item{padding:17px;border:1px solid #e3e9f2;border-radius:14px;background:#fff;box-shadow:0 5px 18px rgba(23,37,84,.06)}
+    .hospital-item h3{margin:0 0 8px;color:#172554}.hospital-item p{margin:7px 0;color:#475569;overflow-wrap:anywhere}
+    .hospital-meta{font-size:.88rem;color:#64748b}.hospital-actions{display:flex;gap:10px;flex-wrap:wrap;margin-top:13px}
+    .hospital-actions a{display:inline-block;text-decoration:none;padding:9px 12px;border-radius:9px;font-weight:600}
+    .hospital-actions .directions{background:#172554;color:white}.hospital-actions .call{background:#dc2626;color:white}
+    .notice-box{padding:13px 16px;background:#fff7ed;border:1px solid #fed7aa;border-radius:12px;color:#9a3412;margin:14px 0}
+    .source-label{font-size:.78rem;font-weight:700;color:#64748b;text-transform:uppercase;letter-spacing:.04em}
+    @media(max-width:600px){ #hospitalMap{height:340px}.hospital-tools>*{width:100%}}
+  </style>
+</head>
+<body>
+<a class="home-nav-button" href="{{ url_for('home') }}" aria-label="Go to home page">⌂ Home</a>
+
+<nav class="navbar"><a class="brand" href="{{ url_for('home') }}">Medi<span>Route</span></a><div class="nav-links"><a href="{{ url_for('patient_dashboard') }}">Dashboard</a><a href="{{ url_for('my_requests') }}">My Requests</a><a href="{{ url_for('patient_notifications') }}">Notifications</a></div></nav>
+<main class="container">
+  <header class="page-header"><h1>Nearby Hospitals</h1><p>Discover mapped hospitals around your current location.</p></header>
+  {% with messages = get_flashed_messages(with_categories=true) %}{% for category, message in messages %}<div class="notice-box" role="status">{{ message }}</div>{% endfor %}{% endwith %}
+  <section class="card">
+    <div class="hospital-tools">
+      <label for="radiusSelect">Search radius</label>
+      <select id="radiusSelect"><option value="5">Within 5 km</option><option value="10" selected>Within 10 km</option><option value="20">Within 20 km</option></select>
+      <button id="findHospitals" type="button">Find hospitals near me</button>
+    </div>
+    <p id="hospitalStatus" class="muted-small" role="status" aria-live="polite">Select a radius and allow location access to search.</p>
+    <div id="hospitalMap" aria-label="Map showing your location and nearby hospitals"></div>
+    <div id="hospitalList" class="hospital-grid"></div>
+  </section>
+  <div class="notice-box"><strong>Emergency information:</strong> OpenStreetMap listings are community-maintained map data. They do not confirm that a facility is open, has an emergency department, ambulance acceptance, beds, doctors, or current capacity. Please call to verify before travelling. In an emergency in India, call 112.</div>
+  <p class="hospital-meta">Map data © <a href="https://www.openstreetmap.org/copyright" target="_blank" rel="noopener">OpenStreetMap contributors</a>. Hospital listings are provided by OpenStreetMap and MediRoute registered records.</p>
+</main>
+<script src="https://unpkg.com/leaflet@1.9.4/dist/leaflet.js" crossorigin=""></script>
+<script>
+(() => {
+  const button = document.getElementById('findHospitals');
+  const status = document.getElementById('hospitalStatus');
+  const list = document.getElementById('hospitalList');
+  const radiusSelect = document.getElementById('radiusSelect');
+  let map = null, patientMarker = null, hospitalLayer = null;
+
+  function initMap(lat, lon) {
+    if (!map) {
+      map = L.map('hospitalMap').setView([lat, lon], 13);
+      L.tileLayer('https://{s}.tile.openstreetmap.org/{z}/{x}/{y}.png', {
+        maxZoom: 19,
+        attribution: '&copy; <a href="https://www.openstreetmap.org/copyright" target="_blank" rel="noopener">OpenStreetMap contributors</a>'
+      }).addTo(map);
+      hospitalLayer = L.layerGroup().addTo(map);
+    }
+    map.setView([lat, lon], 13);
+    if (patientMarker) patientMarker.remove();
+    patientMarker = L.marker([lat, lon]).addTo(map).bindPopup('Your current location').openPopup();
+    hospitalLayer.clearLayers();
+    setTimeout(() => map.invalidateSize(), 100);
+  }
+
+  function addHospitalCard(hospital) {
+    const card = document.createElement('article');
+    card.className = 'hospital-item';
+    const source = document.createElement('div'); source.className = 'source-label'; source.textContent = hospital.source;
+    const title = document.createElement('h3'); title.textContent = hospital.hospital_name;
+    const address = document.createElement('p'); address.textContent = hospital.address || 'Address not listed';
+    const distance = document.createElement('p'); distance.className = 'hospital-meta'; distance.textContent = `${hospital.distance_km} km away · ${hospital.status}`;
+    const actions = document.createElement('div'); actions.className = 'hospital-actions';
+    const directions = document.createElement('a'); directions.className = 'directions';
+    directions.href = `https://www.google.com/maps/dir/?api=1&destination=${encodeURIComponent(hospital.latitude + ',' + hospital.longitude)}`;
+    directions.target = '_blank'; directions.rel = 'noopener'; directions.textContent = 'Get directions';
+    actions.appendChild(directions);
+    const chooseForm = document.createElement('form'); chooseForm.method = 'POST'; chooseForm.action = '{{ url_for("select_hospital_for_emergency") }}';
+    const csrf = document.createElement('input'); csrf.type = 'hidden'; csrf.name = 'csrf_token'; csrf.value = document.querySelector('meta[name=\"csrf-token\"]').content; chooseForm.appendChild(csrf);
+    [["hospital_name", hospital.hospital_name], ["address", hospital.address || ""], ["latitude", hospital.latitude], ["longitude", hospital.longitude], ["source", hospital.source]].forEach(([key, value]) => {
+      const input = document.createElement('input'); input.type = 'hidden'; input.name = key; input.value = value; chooseForm.appendChild(input);
+    });
+    const choose = document.createElement('button'); choose.type = 'submit'; choose.textContent = 'Select for my emergency'; choose.className = 'btn btn-secondary';
+    chooseForm.appendChild(choose); actions.appendChild(chooseForm);
+    if (hospital.phone) {
+      const call = document.createElement('a'); call.className = 'call';
+      call.href = `tel:${hospital.phone.replace(/[^+\d]/g, '')}`; call.textContent = 'Call hospital';
+      actions.appendChild(call);
+    }
+    card.append(source, title, address, distance, actions);
+    list.appendChild(card);
+  }
+
+  async function searchHospitals(lat, lon) {
+    const radius = radiusSelect.value;
+    status.textContent = `Searching OpenStreetMap and MediRoute records within ${radius} km…`;
+    list.replaceChildren();
+    try {
+      const response = await fetch(`/api/patient/hospitals?lat=${encodeURIComponent(lat)}&lon=${encodeURIComponent(lon)}&radius=${radius}`);
+      const data = await response.json();
+      if (!response.ok) throw new Error(data.error || 'Unable to find hospitals.');
+      (data.hospitals || []).forEach(hospital => {
+        const marker = L.marker([hospital.latitude, hospital.longitude]).addTo(hospitalLayer);
+        marker.bindPopup(`<strong>${escapeHtml(hospital.hospital_name)}</strong><br>${escapeHtml(hospital.distance_km)} km away`);
+        addHospitalCard(hospital);
+      });
+      if (!data.hospitals || data.hospitals.length === 0) {
+        status.textContent = data.osm_available ? 'No mapped hospitals were found in this radius. Try a larger radius.' : 'OpenStreetMap search is temporarily unavailable and no registered hospitals were found.';
+      } else {
+        status.textContent = `${data.hospitals.length} nearby hospital listing(s) found, sorted by distance. ${data.osm_available ? '' : 'OpenStreetMap is temporarily unavailable; showing registered records only.'}`;
+      }
+    } catch (error) {
+      status.textContent = error.message;
+    }
+  }
+
+  function escapeHtml(value) {
+    return String(value).replace(/[&<>"']/g, ch => ({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[ch]));
+  }
+
+  button.addEventListener('click', () => {
+    if (!navigator.geolocation) { status.textContent = 'Your browser does not support location access.'; return; }
+    button.disabled = true;
+    status.textContent = 'Getting your current location…';
+    navigator.geolocation.getCurrentPosition(async position => {
+      const lat = position.coords.latitude, lon = position.coords.longitude;
+      initMap(lat, lon);
+      await searchHospitals(lat, lon);
+      button.disabled = false;
+    }, error => {
+      status.textContent = error.code === 1 ? 'Location permission was denied. Allow location access in your browser settings.' : 'Could not get your location. Check GPS/location permissions and try again.';
+      button.disabled = false;
+    }, {enableHighAccuracy:true, timeout:15000, maximumAge:60000});
+  });
+})();
+</script>
+</body>
+</html>

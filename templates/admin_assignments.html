@@ -1,0 +1,139 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+    <meta name="csrf-token" content="{{ csrf_token }}">
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+
+    <title>Ambulance Assignments | MediRoute</title>
+
+    <link rel="stylesheet"
+          href="{{ url_for('static', filename='css/style.css') }}">
+</head>
+
+<body>
+<a class="home-nav-button" href="{{ url_for('home') }}" aria-label="Go to home page">⌂ Home</a>
+
+
+    <div class="navbar">
+        <a class="brand" href="{{ url_for('home') }}">
+            Medi<span>Route</span>
+        </a>
+
+        <div class="nav-links">
+            <a href="{{ url_for('home') }}">Home</a>
+        </div>
+    </div>
+
+    <div class="container">
+
+        <div class="dashboard-header">
+            <h1>Ambulance Assignment Center</h1>
+            <p>Review pending emergency requests and assign available ambulances.</p>
+        </div>
+
+        <div class="page-header">
+            <h2>Pending Emergency Requests</h2>
+            <p>Requests waiting for an ambulance assignment.</p>
+        </div>
+
+        {% if error %}
+            <div class="error" role="alert">{{ error }}</div>
+        {% endif %}
+
+        {% if requests_list %}
+
+            {% for item in requests_list %}
+
+                <div class="request-card">
+
+                    <h3>Emergency Request #{{ item.id }}</h3>
+
+                    <p>
+                        <strong>Patient:</strong>
+                        {{ item.patient_name }}
+                    </p>
+
+                    <p>
+                        <strong>Emergency:</strong>
+                        {{ item.emergency_type }}
+                    </p>
+
+                    <p>
+                        <strong>Pickup address:</strong>
+                        {{ item.pickup_address }}
+                    </p>
+
+                    <p>
+                        <strong>Description:</strong>
+                        {{ item.description or "Not provided" }}
+                    </p>
+
+                    <p>
+                        <strong>Status:</strong>
+                        <span class="status requested">
+                            {{ item.status.replace("_", " ") | title }}
+                        </span>
+                    </p>
+
+                    {% if ambulances %}
+
+                        <form method="POST"
+                              action="{{ url_for('assign_ambulance', emergency_id=item.id) }}">
+<input type="hidden" name="csrf_token" value="{{ csrf_token }}">
+
+                            <div class="form-group">
+                                <label for="ambulance-{{ item.id }}">
+                                    Select Available Ambulance
+                                </label>
+
+                                <select
+                                    id="ambulance-{{ item.id }}"
+                                    name="ambulance_id"
+                                    required>
+
+                                    <option value="" disabled selected>
+                                        Choose an ambulance
+                                    </option>
+
+                                    {% for ambulance in ambulances %}
+                                        <option value="{{ ambulance.id }}">
+                                            {{ ambulance.vehicle_number }}
+                                            (ID: {{ ambulance.id }})
+                                        </option>
+                                    {% endfor %}
+
+                                </select>
+                            </div>
+
+                            <button type="submit">
+                                Assign Ambulance
+                            </button>
+
+                        </form>
+
+                    {% else %}
+
+                        <div class="empty-state">
+                            No available ambulances currently.
+                        </div>
+
+                    {% endif %}
+
+                </div>
+
+            {% endfor %}
+
+        {% else %}
+
+            <div class="empty-state">
+                <h3>No Pending Requests</h3>
+                <p>There are no emergency requests waiting for assignment.</p>
+            </div>
+
+        {% endif %}
+
+    </div>
+
+</body>
+</html>

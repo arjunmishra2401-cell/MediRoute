@@ -1,0 +1,12 @@
+<!DOCTYPE html>
+<html lang="en"><head>
+    <meta name="csrf-token" content="{{ csrf_token }}"><meta charset="UTF-8"><meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Request Submitted | MediRoute</title><link rel="stylesheet" href="{{ url_for('static', filename='css/style.css') }}"></head>
+<body>
+<a class="home-nav-button" href="{{ url_for('home') }}" aria-label="Go to home page">⌂ Home</a>
+<nav class="navbar"><a class="brand" href="{{ url_for('home') }}">Medi<span>Route</span></a></nav>
+<main class="container"><div class="form-card"><h1>Emergency request submitted</h1><p>{{ message }}</p>
+<p>Request ID: <strong>#{{ request_id }}</strong></p><a class="btn" href="{{ url_for('my_requests') }}">View My Requests</a>
+<a class="btn-secondary" href="{{ url_for('patient_dashboard') }}">Dashboard</a>
+<p class="muted-small">MediRoute is a project prototype, not a real emergency dispatch service. For real emergencies, contact local emergency services.</p>
+</div></main></body></html>

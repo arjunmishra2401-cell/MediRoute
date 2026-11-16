@@ -1,0 +1,59 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+    <meta name="csrf-token" content="{{ csrf_token }}">
+<meta charset="UTF-8"><meta name="viewport" content="width=device-width, initial-scale=1.0">
+<title>Hospital Management | MediRoute</title>
+<link rel="stylesheet" href="{{ url_for('static', filename='css/style.css') }}">
+<style>
+.hospital-form{background:#fff;border:1px solid #e5e7eb;border-radius:16px;padding:22px;margin:20px 0;box-shadow:0 4px 14px rgba(15,23,42,.05)}
+.form-grid{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:14px}
+.hospital-form label{display:block;font-weight:600;color:#334155;margin-bottom:6px}
+.hospital-form input,.hospital-form select{width:100%;padding:11px 12px;border:1px solid #cbd5e1;border-radius:9px;font:inherit;box-sizing:border-box}
+.hospital-form button,.action-button{border:0;border-radius:9px;padding:10px 15px;cursor:pointer;font-weight:600}
+.hospital-form button{background:#b91c1c;color:#fff;margin-top:16px}
+.table-wrap{overflow-x:auto;background:#fff;border-radius:12px;padding:12px}
+table{width:100%;border-collapse:collapse;min-width:760px}th,td{text-align:left;padding:11px;border-bottom:1px solid #e5e7eb}th{color:#172554}
+.inline-form{display:flex;gap:7px;align-items:center}.inline-form select{padding:7px;border:1px solid #cbd5e1;border-radius:7px}.save{background:#172554;color:#fff}.delete{background:#fee2e2;color:#991b1b}
+.notice{color:#64748b;font-size:.92rem}.flash{padding:11px 14px;border-radius:9px;margin:10px 0}.flash.success{background:#dcfce7;color:#166534}.flash.danger{background:#fee2e2;color:#991b1b}.flash.warning{background:#fef3c7;color:#92400e}
+@media(max-width:650px){.form-grid{grid-template-columns:1fr}}
+</style>
+</head>
+<body>
+<a class="home-nav-button" href="{{ url_for('home') }}" aria-label="Go to home page">⌂ Home</a>
+
+<nav class="navbar"><a class="brand" href="{{ url_for('home') }}">Medi<span>Route</span></a>
+<div class="nav-links"><a href="{{ url_for('admin_dashboard') }}">Dashboard</a><span>Admin: {{ name }}</span>
+<form method="POST" action="{{ url_for('admin_logout') }}" style="margin:0">
+<input type="hidden" name="csrf_token" value="{{ csrf_token }}"><button class="btn-secondary" style="width:auto;margin:0">Logout</button></form></div></nav>
+<main class="container">
+<header class="page-header"><h1>Hospital Management</h1><p>Maintain local hospital records used as a fallback when OpenStreetMap search is unavailable.</p></header>
+{% with messages = get_flashed_messages(with_categories=true) %}{% for category, message in messages %}<div class="flash {{ category }}">{{ message }}</div>{% endfor %}{% endwith %}
+<section class="hospital-form">
+<h2>Add a Hospital</h2>
+<form method="POST" action="{{ url_for('admin_hospitals') }}">
+<input type="hidden" name="csrf_token" value="{{ csrf_token }}">
+<div class="form-grid">
+<div><label for="hospital_name">Hospital name *</label><input id="hospital_name" name="hospital_name" maxlength="150" required></div>
+<div><label for="address">Full address *</label><input id="address" name="address" maxlength="255" required></div>
+<div><label for="latitude">Latitude</label><input id="latitude" name="latitude" type="number" step="any" min="-90" max="90" placeholder="e.g. 19.0760"></div>
+<div><label for="longitude">Longitude</label><input id="longitude" name="longitude" type="number" step="any" min="-180" max="180" placeholder="e.g. 72.8777"></div>
+<div><label for="status">Status</label><select id="status" name="status"><option value="available">Available</option><option value="busy">Busy</option><option value="closed">Closed</option></select></div>
+</div>
+<button type="submit">Add Hospital</button>
+</form>
+<p class="notice">Coordinates are required for a hospital to appear on the nearby-hospitals map. Verify the hospital's location and details before adding it.</p>
+</section>
+<section class="card"><h2>Registered Hospitals ({{ hospitals|length }})</h2><div class="table-wrap"><table>
+<thead><tr><th>Hospital</th><th>Address</th><th>Coordinates</th><th>Status</th><th>Actions</th></tr></thead>
+<tbody>{% for hospital in hospitals %}<tr>
+<td>{{ hospital.hospital_name }}</td><td>{{ hospital.address }}</td>
+<td>{% if hospital.latitude is not none and hospital.longitude is not none %}{{ hospital.latitude }}, {{ hospital.longitude }}{% else %}<span class="notice">Not set</span>{% endif %}</td>
+<td><form class="inline-form" method="POST" action="{{ url_for('admin_update_hospital', hospital_id=hospital.id) }}">
+<input type="hidden" name="csrf_token" value="{{ csrf_token }}"><select name="status" aria-label="Status for {{ hospital.hospital_name }}"><option value="available" {% if hospital.status == 'available' %}selected{% endif %}>Available</option><option value="busy" {% if hospital.status == 'busy' %}selected{% endif %}>Busy</option><option value="closed" {% if hospital.status == 'closed' %}selected{% endif %}>Closed</option></select><button class="action-button save" type="submit">Save</button></form></td>
+<td><form method="POST" action="{{ url_for('admin_delete_hospital', hospital_id=hospital.id) }}" onsubmit="return confirm('Remove this hospital from MediRoute?')">
+<input type="hidden" name="csrf_token" value="{{ csrf_token }}"><button class="action-button delete" type="submit">Delete</button></form></td>
+</tr>{% else %}<tr><td colspan="5">No hospitals registered yet. Add verified hospitals using the form above.</td></tr>{% endfor %}</tbody>
+</table></div></section>
+</main>
+</body></html>

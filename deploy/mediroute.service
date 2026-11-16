@@ -1,0 +1,24 @@
+[Unit]
+Description=MediRoute Flask application
+After=network.target
+
+[Service]
+Type=simple
+User=ec2-user
+Group=ec2-user
+WorkingDirectory=/opt/mediroute
+EnvironmentFile=/opt/mediroute/.env
+Environment=APP_ENV=production
+Environment=FLASK_DEBUG=false
+Environment=COOKIE_SECURE=true
+Environment=TRUST_PROXY=true
+ExecStart=/opt/mediroute/.venv/bin/gunicorn --workers 2 --threads 4 --bind 0.0.0.0:8000 --timeout 60 --graceful-timeout 30 --access-logfile - --error-logfile - wsgi:app
+Restart=always
+RestartSec=5
+NoNewPrivileges=true
+PrivateTmp=true
+ProtectSystem=full
+ProtectHome=true
+
+[Install]
+WantedBy=multi-user.target

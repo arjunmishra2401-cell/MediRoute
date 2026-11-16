@@ -1,0 +1,44 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+    <meta name="csrf-token" content="{{ csrf_token }}">
+<meta charset="UTF-8"><meta name="viewport" content="width=device-width, initial-scale=1.0">
+<title>Admin Dashboard | MediRoute</title>
+<link rel="stylesheet" href="{{ url_for('static', filename='css/style.css') }}">
+<style>
+.stats-grid{display:grid;grid-template-columns:repeat(auto-fit,minmax(170px,1fr));gap:14px;margin:22px 0}
+.stat-card{background:#fff;border:1px solid #e5e7eb;border-radius:14px;padding:18px;box-shadow:0 4px 14px rgba(15,23,42,.05)}
+.stat-card span{display:block;color:#64748b;font-size:.9rem}.stat-card strong{display:block;font-size:1.8rem;color:#172554;margin-top:7px}
+.table-wrap{overflow-x:auto;background:#fff;border-radius:12px;padding:12px}
+table{width:100%;border-collapse:collapse}th,td{text-align:left;padding:11px;border-bottom:1px solid #e5e7eb}th{color:#172554}
+.priority{font-weight:700;text-transform:capitalize}.critical{color:#b91c1c}.high{color:#c2410c}.normal{color:#166534}
+</style></head>
+<body>
+<a class="home-nav-button" href="{{ url_for('home') }}" aria-label="Go to home page">⌂ Home</a>
+
+<nav class="navbar"><a class="brand" href="{{ url_for('home') }}">Medi<span>Route</span></a>
+<div class="nav-links"><span>Admin: {{ name }}</span>
+<form method="POST" action="{{ url_for('admin_logout') }}" style="margin:0">
+<input type="hidden" name="csrf_token" value="{{ csrf_token }}"><button class="btn-secondary" style="width:auto;margin:0">Logout</button></form></div></nav>
+<main class="container">
+<header class="page-header"><h1>Administration Dashboard</h1><p>Overview of MediRoute activity. Statistics reflect the current database.</p><p><a class="btn-primary" href="{{ url_for('admin_hospitals') }}" style="display:inline-block;width:auto;text-decoration:none;padding:11px 18px">Manage Hospitals</a></p></header>
+<section class="stats-grid">
+<div class="stat-card"><span>Patients</span><strong>{{ stats.patients }}</strong></div>
+<div class="stat-card"><span>Registered Drivers</span><strong>{{ stats.drivers }}</strong></div>
+<div class="stat-card"><span>Available Drivers</span><strong>{{ stats.available_drivers }}</strong></div>
+<div class="stat-card"><span>Available Ambulances</span><strong>{{ stats.available_ambulances }}</strong></div>
+<div class="stat-card"><span>Total Requests</span><strong>{{ stats.requests }}</strong></div>
+<div class="stat-card"><span>Active Requests</span><strong>{{ stats.active_requests }}</strong></div>
+<div class="stat-card"><span>Completed</span><strong>{{ stats.completed_requests }}</strong></div>
+<div class="stat-card"><span>Cancelled</span><strong>{{ stats.cancelled_requests }}</strong></div>
+</section>
+<section class="card"><h2>Recent Emergency Requests</h2><div class="table-wrap"><table>
+<thead><tr><th>ID</th><th>Patient</th><th>Pickup</th><th>Type</th><th>Priority</th><th>Status</th><th>Created</th></tr></thead>
+<tbody>{% for item in recent_requests %}<tr>
+<td>#{{ item.id }}</td><td>{{ item.patient_name }}</td><td>{{ item.pickup_address }}</td>
+<td>{{ item.emergency_type }}</td><td class="priority {{ item.priority }}">{{ item.priority }}</td>
+<td>{{ item.status|replace('_',' ')|title }}</td><td>{{ item.created_at }}</td>
+</tr>{% else %}<tr><td colspan="7">No emergency requests yet.</td></tr>{% endfor %}</tbody>
+</table></div></section>
+<p class="muted-small">MediRoute is an academic prototype. Dashboard counts do not indicate real-time emergency-service capacity.</p>
+</main></body></html>

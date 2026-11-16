@@ -1,0 +1,73 @@
+<!DOCTYPE html>
+<html lang="en"><head>
+    <meta name="csrf-token" content="{{ csrf_token }}"><meta charset="UTF-8"><meta name="viewport" content="width=device-width, initial-scale=1.0">
+<title>My Emergency Requests | MediRoute</title><link rel="stylesheet" href="{{ url_for('static', filename='css/style.css') }}">
+<link rel="stylesheet" href="https://unpkg.com/leaflet@1.9.4/dist/leaflet.css">
+<style>.tracking-map{height:260px;border-radius:12px;margin:14px 0}.track-meta{font-size:.95rem}.status-pill{display:inline-block;padding:5px 10px;border-radius:20px;background:#e0f2fe;color:#075985;text-transform:capitalize}</style></head>
+<body>
+<a class="home-nav-button" href="{{ url_for('home') }}" aria-label="Go to home page">⌂ Home</a>
+<div class="navbar"><a class="brand" href="{{ url_for('home') }}">Medi<span>Route</span></a><div class="nav-links"><a href="{{ url_for('patient_dashboard') }}">Dashboard</a><a href="{{ url_for('emergency_request') }}">Request Ambulance</a><a href="{{ url_for('patient_hospitals') }}">Nearby Hospitals</a><a href="{{ url_for('patient_notifications') }}">Notifications</a></div></div>
+<main class="container"><div class="page-header"><h1>My Emergency Requests</h1><p>View request status and follow an accepted ambulance on the map.</p></div>
+<a href="{{ url_for('patient_dashboard') }}" class="btn btn-secondary">← Back to Dashboard</a>
+{% if requests_list %}{% for item in requests_list %}<section class="request-card" style="margin-top:20px" data-request-id="{{ item.id }}">
+<h3>Emergency Request #{{ item.id }}</h3><p><strong>Emergency:</strong> {{ item.emergency_type }}</p><p><strong>Priority:</strong> {{ (item.priority or 'normal')|title }}</p>
+{% if item.emergency_contact_name or item.emergency_contact_phone %}<p><strong>Emergency contact:</strong> {{ item.emergency_contact_name or 'Not provided' }}{% if item.emergency_contact_phone %} · {{ item.emergency_contact_phone }}{% endif %}</p>{% endif %}<p><strong>Pickup:</strong> {{ item.pickup_address }}</p>
+<p><strong>Description:</strong> {{ item.description or 'Not provided' }}</p><p><strong>Submitted:</strong> {{ item.created_at }}</p>{% if item.selected_hospital_name %}<p><strong>Preferred hospital:</strong> {{ item.selected_hospital_name }}{% if item.selected_hospital_address %} — {{ item.selected_hospital_address }}{% endif %}</p><p><a class="btn btn-secondary" target="_blank" rel="noopener" href="https://www.google.com/maps/dir/?api=1&amp;destination={{ item.selected_hospital_latitude }},{{ item.selected_hospital_longitude }}">Hospital directions</a></p>{% endif %}{% if item.attachment_key %}<p><a class="btn btn-secondary" href="{{ url_for('patient_request_attachment', emergency_id=item.id) }}">View attachment</a></p>{% endif %}
+<p><strong>Status:</strong> <span class="status-pill" id="status-{{ item.id }}">{{ item.status.replace('_',' ') }}</span></p>
+{% if item.status in ['requested','assigned','accepted'] %}<form method="POST" action="{{ url_for('cancel_emergency_request', emergency_id=item.id) }}" onsubmit="return confirm('Cancel this emergency request?')">
+<input type="hidden" name="csrf_token" value="{{ csrf_token }}"><button class="btn-secondary" type="submit">Cancel Request</button></form>{% endif %}
+<div class="track-meta" id="track-meta-{{ item.id }}">{% if item.status in ['accepted','on_the_way','arrived'] %}Loading ambulance tracking…{% else %}Live tracking becomes available after a driver accepts your request.{% endif %}</div>
+<div id="tracking-map-{{ item.id }}" class="tracking-map"></div>
+<details class="timeline-panel" style="margin-top:12px">
+<summary><strong>Emergency activity timeline</strong></summary>
+<ol id="timeline-{{ item.id }}" class="timeline-list"><li>Loading activity…</li></ol>
+</details>
+</section>{% endfor %}{% else %}<div class="empty-state"><h3>No Emergency Requests Yet</h3><p>Your requests will appear here.</p><a href="{{ url_for('emergency_request') }}" class="btn">Submit an Emergency Request</a></div>{% endif %}
+</main><div class="footer"><p>© 2026 MediRoute | Smart Emergency Coordination</p></div>
+<script src="https://unpkg.com/leaflet@1.9.4/dist/leaflet.js"></script><script>
+(async()=>{
+ const maps={};
+ async function loadTimeline(card){
+  const id=card.dataset.requestId; const list=document.getElementById('timeline-'+id);
+  try{
+   const response=await fetch('/api/patient/requests/'+id+'/timeline',{credentials:'same-origin'});
+   const data=await response.json(); if(!response.ok) throw new Error(data.error||'Timeline unavailable');
+   list.replaceChildren();
+   if(!data.events.length){const li=document.createElement('li');li.textContent='No activity recorded yet.';list.appendChild(li);return;}
+   data.events.forEach(event=>{const li=document.createElement('li');const title=document.createElement('strong');
+    title.textContent=(event.event_type||'update').replaceAll('_',' ');li.appendChild(title);
+    li.appendChild(document.createTextNode(' — '+event.description+' ('+(event.created_at||'')+')'));list.appendChild(li);});
+  }catch(error){list.textContent=error.message;}
+ }
+ async function refresh(card){
+  const id=card.dataset.requestId; const meta=document.getElementById('track-meta-'+id); const status=document.getElementById('status-'+id);
+  try{
+   const r=await fetch('/api/patient/requests/'+id+'/tracking',{credentials:'same-origin'}); const d=await r.json(); if(!r.ok)throw new Error(d.error||'Tracking unavailable');
+   status.textContent=(d.status||'requested').replaceAll('_',' ');
+   if(d.status==='completed'){meta.textContent='✓ This emergency request has been completed successfully.';return 'terminal';}
+   if(d.status==='cancelled'){
+    meta.textContent='This emergency request was cancelled. The ambulance assignment is closed.';
+    const mapEl=document.getElementById('tracking-map-'+id);
+    if(maps[id]){maps[id].remove();delete maps[id];}
+    if(mapEl)mapEl.style.display='none';
+    return 'terminal';
+   }
+   if(!d.assignment_id){
+    meta.textContent=(d.status==='requested'||d.status==='assigned')
+      ? 'Waiting for a driver to accept this request.'
+      : 'Your request is being updated. Please refresh in a moment.';
+    return;
+   }
+   meta.textContent='Driver: '+(d.driver_name||'Ambulance driver')+' · Vehicle: '+(d.vehicle_number||'Not provided')+(d.driver_phone?' · Phone: '+d.driver_phone:'')+(d.eta_minutes?' · Estimated ETA: '+d.eta_minutes+' min ('+d.distance_km+' km straight-line)':'');
+   if(d.driver_phone&&!meta.querySelector('a')){const a=document.createElement('a');a.href='tel:'+d.driver_phone.replace(/[^0-9+]/g,'');a.className='btn';a.textContent='Call Driver';meta.appendChild(document.createTextNode(' '));meta.appendChild(a);}
+   if(d.patient_latitude==null||d.patient_longitude==null)return;
+   let map=maps[id]; if(!map){const el=document.getElementById('tracking-map-'+id);if(!el)return;map=L.map(el).setView([d.patient_latitude,d.patient_longitude],14);L.tileLayer('https://{s}.tile.openstreetmap.org/{z}/{x}/{y}.png',{maxZoom:19,attribution:'© OpenStreetMap'}).addTo(map);maps[id]=map;map.patient=L.marker([d.patient_latitude,d.patient_longitude]).addTo(map).bindPopup('Pickup location');}
+   if(d.driver_latitude!=null&&d.driver_longitude!=null){if(!map.driver)map.driver=L.marker([d.driver_latitude,d.driver_longitude]).addTo(map).bindPopup('Ambulance');else map.driver.setLatLng([d.driver_latitude,d.driver_longitude]);map.fitBounds(L.latLngBounds([[d.patient_latitude,d.patient_longitude],[d.driver_latitude,d.driver_longitude]]).pad(.25));meta.append(document.createTextNode(' · Location updated: '+(d.location_updated_at||'unknown')));}
+  }catch(e){meta.textContent=e.message;}
+ }
+ document.querySelectorAll('[data-request-id]').forEach(card=>{
+  loadTimeline(card);
+  const poll=async()=>{const result=await refresh(card);if(result==='terminal')return;card._trackingTimer=setTimeout(poll,5000);};
+  poll();
+ });
+})();</script></body></html>

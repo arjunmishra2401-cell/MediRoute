@@ -1,0 +1,199 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+    <meta name="csrf-token" content="{{ csrf_token }}">
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>Nearby Ambulances | MediRoute</title>
+    <link rel="stylesheet" href="{{ url_for('static', filename='css/style.css') }}">
+    <link rel="stylesheet" href="https://unpkg.com/leaflet@1.9.4/dist/leaflet.css" crossorigin="">
+</head>
+<body>
+<a class="home-nav-button" href="{{ url_for('home') }}" aria-label="Go to home page">⌂ Home</a>
+
+    <nav class="navbar">
+        <a class="brand" href="{{ url_for('home') }}">Medi<span>Route</span></a>
+        <div class="nav-links">
+            <a href="{{ url_for('patient_dashboard') }}">Dashboard</a>
+            <a href="{{ url_for('my_requests') }}">My Requests</a>
+        </div>
+    </nav>
+    <main class="container">
+        <div class="page-header">
+            <h1>Nearby Ambulances</h1>
+            <p>Allow location access to see available drivers near you. The map refreshes automatically.</p>
+        </div>
+        <div class="map-toolbar">
+            <button type="button" id="locateBtn">Use My Current Location</button>
+            <button type="button" class="btn-secondary" id="refreshBtn">Refresh Ambulances</button>
+            <span id="mapStatus" class="map-status" role="status">Waiting for your location permission…</span>
+        </div>
+        <div id="ambulanceMap" aria-label="Map showing nearby available ambulances"></div>
+        <section class="card" style="margin-top:22px">
+            <h2>Available nearby drivers</h2>
+            <p class="muted-small">Only drivers who are online and whose location was updated within the last two minutes appear here.</p>
+            <div id="ambulanceList"><p>Getting your location…</p></div>
+        </section>
+        <p class="muted-small">Location access works on localhost and HTTPS sites. This prototype does not guarantee ambulance availability or dispatch. For real emergencies, contact local emergency services.</p>
+    </main>
+    <footer class="footer"><p>© 2026 MediRoute | Smart Emergency Coordination</p></footer>
+    <script src="https://unpkg.com/leaflet@1.9.4/dist/leaflet.js" crossorigin=""></script>
+    <script>
+    (() => {
+        const statusEl = document.getElementById('mapStatus');
+        const listEl = document.getElementById('ambulanceList');
+        const map = L.map('ambulanceMap').setView([19.0760, 72.8777], 11);
+        L.tileLayer('https://{s}.tile.openstreetmap.org/{z}/{x}/{y}.png', {
+            maxZoom: 19,
+            attribution: '&copy; OpenStreetMap contributors'
+        }).addTo(map);
+
+        let patientMarker = null;
+        let patientCircle = null;
+        let patientPosition = null;
+        let ambulanceMarkers = new Map();
+        let pollTimer = null;
+
+        function setStatus(message) { statusEl.textContent = message; }
+
+        function distanceKm(a, b) {
+            const toRad = value => value * Math.PI / 180;
+            const dLat = toRad(b.latitude - a.latitude);
+            const dLon = toRad(b.longitude - a.longitude);
+            const lat1 = toRad(a.latitude), lat2 = toRad(b.latitude);
+            const x = Math.sin(dLat / 2) ** 2 +
+                Math.cos(lat1) * Math.cos(lat2) * Math.sin(dLon / 2) ** 2;
+            return 6371 * 2 * Math.atan2(Math.sqrt(x), Math.sqrt(1 - x));
+        }
+
+        function makePhoneLink(phone) {
+            if (!phone) return null;
+            const link = document.createElement('a');
+            link.className = 'btn call-driver-btn';
+            link.textContent = 'Call Driver';
+            link.href = 'tel:' + String(phone).replace(/[^0-9+]/g, '');
+            return link;
+        }
+
+        function renderList(ambulances) {
+            listEl.replaceChildren();
+            if (!ambulances.length) {
+                const p = document.createElement('p');
+                p.textContent = 'No recently updated online ambulances are visible right now.';
+                listEl.appendChild(p);
+                return;
+            }
+            ambulances.forEach((ambulance, index) => {
+                const card = document.createElement('div');
+                card.className = 'ambulance-result';
+                const title = document.createElement('h3');
+                title.textContent = (index + 1) + '. ' + ambulance.driver_name;
+                const distance = document.createElement('p');
+                distance.textContent = ambulance.distance_km.toFixed(1) + ' km away (straight-line distance)';
+                const updated = document.createElement('p');
+                updated.className = 'muted-small';
+                updated.textContent = ambulance.updated_at ? 'Last location: ' + ambulance.updated_at : '';
+                const actions = document.createElement('div');
+                actions.className = 'ambulance-actions';
+                const focus = document.createElement('button');
+                focus.type = 'button';
+                focus.className = 'btn-secondary';
+                focus.textContent = 'Show on map';
+                focus.addEventListener('click', () => map.setView([ambulance.latitude, ambulance.longitude], 15));
+                actions.appendChild(focus);
+                const phoneLink = makePhoneLink(ambulance.phone);
+                if (phoneLink) actions.appendChild(phoneLink);
+                else {
+                    const noPhone = document.createElement('span');
+                    noPhone.className = 'muted-small';
+                    noPhone.textContent = 'No phone number available';
+                    actions.appendChild(noPhone);
+                }
+                card.append(title, distance, updated, actions);
+                listEl.appendChild(card);
+            });
+        }
+
+        async function loadAmbulances() {
+            if (!patientPosition) return;
+            try {
+                const response = await fetch('{{ url_for("nearby_ambulances_api") }}', { credentials: 'same-origin' });
+                const data = await response.json();
+                if (!response.ok) throw new Error(data.error || 'Could not load ambulances.');
+                const ambulances = data.ambulances.map(a => ({
+                    ...a,
+                    distance_km: distanceKm(patientPosition, a)
+                })).sort((a, b) => a.distance_km - b.distance_km);
+
+                for (const [id, marker] of ambulanceMarkers.entries()) {
+                    if (!ambulances.some(a => String(a.driver_id) === id)) {
+                        map.removeLayer(marker);
+                        ambulanceMarkers.delete(id);
+                    }
+                }
+                ambulances.forEach(a => {
+                    const id = String(a.driver_id);
+                    const popup = `<strong>${escapeHtml(a.driver_name)}</strong><br>${a.distance_km.toFixed(1)} km away`;
+                    if (ambulanceMarkers.has(id)) {
+                        ambulanceMarkers.get(id).setLatLng([a.latitude, a.longitude]).setPopupContent(popup);
+                    } else {
+                        const marker = L.marker([a.latitude, a.longitude]).addTo(map).bindPopup(popup);
+                        ambulanceMarkers.set(id, marker);
+                    }
+                });
+                renderList(ambulances);
+                setStatus('Updated just now. ' + ambulances.length + ' available ambulance(s) found.');
+            } catch (error) {
+                setStatus(error.message || 'Unable to refresh ambulance locations.');
+            }
+        }
+
+        function escapeHtml(value) {
+            return String(value).replace(/[&<>"']/g, char => ({
+                '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;'
+            })[char]);
+        }
+
+        function acceptPosition(position) {
+            patientPosition = {
+                latitude: position.coords.latitude,
+                longitude: position.coords.longitude
+            };
+            if (patientMarker) patientMarker.setLatLng([patientPosition.latitude, patientPosition.longitude]);
+            else patientMarker = L.circleMarker([patientPosition.latitude, patientPosition.longitude], {
+                radius: 9, color: '#1d4ed8', fillColor: '#60a5fa', fillOpacity: 1
+            }).addTo(map).bindPopup('Your location');
+            if (patientCircle) patientCircle.setLatLng([patientPosition.latitude, patientPosition.longitude]);
+            else patientCircle = L.circle([patientPosition.latitude, patientPosition.longitude], {
+                radius: 5000, color: '#2563eb', fillOpacity: 0.04
+            }).addTo(map);
+            map.setView([patientPosition.latitude, patientPosition.longitude], 13);
+            setStatus('Your location is ready. Finding nearby ambulances…');
+            loadAmbulances();
+        }
+
+        function getLocation() {
+            if (!navigator.geolocation) {
+                setStatus('This browser does not support location access.');
+                return;
+            }
+            setStatus('Requesting your current location…');
+            navigator.geolocation.getCurrentPosition(acceptPosition, error => {
+                const messages = {
+                    1: 'Location permission was denied. Allow location access in your browser and try again.',
+                    2: 'Your location is unavailable. Check device location settings.',
+                    3: 'Location request timed out. Please try again.'
+                };
+                setStatus(messages[error.code] || 'Unable to get your location.');
+            }, { enableHighAccuracy: true, timeout: 15000, maximumAge: 10000 });
+        }
+
+        document.getElementById('locateBtn').addEventListener('click', getLocation);
+        document.getElementById('refreshBtn').addEventListener('click', loadAmbulances);
+        getLocation();
+        pollTimer = window.setInterval(loadAmbulances, 5000);
+        window.addEventListener('beforeunload', () => window.clearInterval(pollTimer));
+    })();
+    </script>
+</body>
+</html>

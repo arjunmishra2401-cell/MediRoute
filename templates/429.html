@@ -1,0 +1,41 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <meta name="robots" content="noindex, nofollow">
+    <title>Slow down a moment | MediRoute</title>
+    <link rel="stylesheet" href="{{ url_for('static', filename='css/style.css') }}">
+</head>
+<body class="rate-limit-page">
+    <a class="home-nav-button" href="{{ url_for('home') }}">⌂ Home</a>
+
+    <main class="rate-limit-wrap">
+        <section class="rate-limit-card" role="alert" aria-labelledby="rate-limit-title">
+            <div class="rate-limit-icon" aria-hidden="true">
+                <svg viewBox="0 0 64 64" focusable="false">
+                    <path d="M32 7 58 53H6L32 7Z" />
+                    <path d="M32 23v14m0 7v1" />
+                </svg>
+            </div>
+            <p class="rate-limit-eyebrow">SECURITY PROTECTION</p>
+            <h1 id="rate-limit-title">That’s a few too many attempts</h1>
+            <p class="rate-limit-copy">
+                We’ve temporarily paused requests from your connection to help protect
+                MediRoute accounts. Please wait a little and try again.
+            </p>
+            <div class="rate-limit-tip">
+                <span class="rate-limit-tip-mark" aria-hidden="true">i</span>
+                <p>If this was you, there’s no need to worry. Your account hasn’t been blocked.</p>
+            </div>
+            <div class="rate-limit-actions">
+                <button type="button" class="rate-limit-button" onclick="window.location.reload()">
+                    Try again
+                </button>
+                <a class="rate-limit-home" href="{{ url_for('home') }}">Return to homepage</a>
+            </div>
+            <p class="rate-limit-brand">Medi<span>Route</span></p>
+        </section>
+    </main>
+</body>
+</html>

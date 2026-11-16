@@ -1,0 +1,228 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+    <meta name="csrf-token" content="{{ csrf_token }}">
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>Driver Dashboard | MediRoute</title>
+    <link rel="stylesheet" href="{{ url_for('static', filename='css/style.css') }}">
+</head>
+<body>
+<a class="home-nav-button" href="{{ url_for('home') }}" aria-label="Go to home page">⌂ Home</a>
+
+    <nav class="navbar">
+        <a class="brand" href="{{ url_for('home') }}">Medi<span>Route</span></a>
+        <div class="nav-links">
+            <span>Driver: {{ name }}</span><a href="{{ url_for('driver_trip_history') }}">Trip History</a>
+            <form method="POST" action="{{ url_for('driver_logout') }}" style="margin:0;width:auto">
+<input type="hidden" name="csrf_token" value="{{ csrf_token }}">
+                <button type="submit" class="btn-secondary" style="width:auto;margin:0">Logout</button>
+            </form>
+        </div>
+    </nav>
+    <main class="container">
+        <div class="page-header">
+            <h1>Driver Dashboard</h1>
+            <p>Share your live GPS location only while you are on duty and available.</p>
+        </div>
+        <div class="card">
+            <div id="driverStatus" class="alert">You are currently offline.</div>
+            <div class="driver-actions">
+                <button type="button" id="goOnline">Go Online & Share Location</button>
+                <button type="button" id="goOffline" class="btn-secondary">Go Offline</button>
+            </div>
+            <p id="gpsDetails" class="muted-small">Your browser will ask permission to access GPS. Keep this page open while online.</p>
+        </div>
+        <section class="card" style="margin-top:24px">
+            <h2>Ambulance assignments</h2>
+            <p class="muted-small">New requests assigned to you appear here. Accept or reject each request.</p>
+            <div id="assignmentList">Loading assignments…</div>
+        </section>
+        <div class="empty-state">
+            <h3>Privacy and safety</h3>
+            <p>Your location is shown to logged-in patients only while you are online. This browser-based prototype stops sending updates when this page is closed; it does not provide background tracking.</p>
+        </div>
+    </main>
+    <footer class="footer"><p>© 2026 MediRoute | Smart Emergency Coordination</p></footer>
+    <section class="card" style="margin-top:18px">
+<h2>My Performance</h2>
+<div id="driverPerformance" class="muted-small">Loading your trip statistics…</div>
+</section>
+<script>
+fetch('/api/driver/performance',{credentials:'same-origin'}).then(r=>r.json()).then(data=>{
+ const box=document.getElementById('driverPerformance');
+ if(!box)return;
+ if(data.error){box.textContent=data.error;return;}
+ box.textContent='Total assignments: '+data.total_trips+' · Completed trips: '+data.completed_trips+
+  ' · Average acceptance time: '+(data.avg_acceptance_minutes===null?'Not available':data.avg_acceptance_minutes+' min');
+}).catch(()=>{const box=document.getElementById('driverPerformance');if(box)box.textContent='Performance statistics are temporarily unavailable.';});
+
+    (() => {
+        const status = document.getElementById('driverStatus');
+        const details = document.getElementById('gpsDetails');
+        let watchId = null;
+        let online = false;
+        let lastPosition = null;
+
+        async function postLocation(latitude, longitude, isOnline) {
+            const response = await fetch('{{ url_for("update_driver_location") }}', {
+                method: 'POST',
+                headers: { 'Content-Type': 'application/json', 'X-CSRFToken': document.querySelector('meta[name=\"csrf-token\"]').content },
+                credentials: 'same-origin',
+                body: JSON.stringify({ latitude, longitude, is_online: isOnline })
+            });
+            const data = await response.json();
+            if (!response.ok) throw new Error(data.error || 'Location update failed.');
+            return data;
+        }
+
+        function setStatus(message, isOnline) {
+            status.textContent = message;
+            status.className = 'alert ' + (isOnline ? 'success' : 'error');
+        }
+
+        function sendCurrentPosition(position) {
+            lastPosition = position;
+            details.textContent = 'GPS: ' + position.coords.latitude.toFixed(5) + ', ' +
+                position.coords.longitude.toFixed(5) + ' · accuracy ±' +
+                Math.round(position.coords.accuracy) + ' m';
+            postLocation(position.coords.latitude, position.coords.longitude, true)
+                .then(() => setStatus('You are online. Your location is being shared.', true))
+                .catch(error => setStatus(error.message, false));
+        }
+
+        function startWatching() {
+            if (!navigator.geolocation) {
+                setStatus('This browser does not support GPS location.', false);
+                return;
+            }
+            if (watchId !== null) navigator.geolocation.clearWatch(watchId);
+            watchId = navigator.geolocation.watchPosition(sendCurrentPosition, error => {
+                const messages = {
+                    1: 'Location permission was denied. Allow location access to go online.',
+                    2: 'GPS location is unavailable. Check your device settings.',
+                    3: 'GPS timed out. Move to an area with better reception and retry.'
+                };
+                online = false;
+                setStatus(messages[error.code] || 'Unable to read GPS location.', false);
+            }, { enableHighAccuracy: true, maximumAge: 5000, timeout: 15000 });
+        }
+
+        document.getElementById('goOnline').addEventListener('click', () => {
+            if (!navigator.geolocation) {
+                setStatus('This browser does not support GPS location.', false);
+                return;
+            }
+            online = true;
+            setStatus('Waiting for GPS location permission…', false);
+            startWatching();
+        });
+
+        document.getElementById('goOffline').addEventListener('click', async () => {
+            online = false;
+            if (watchId !== null) {
+                navigator.geolocation.clearWatch(watchId);
+                watchId = null;
+            }
+            try {
+                if (lastPosition) {
+                    await postLocation(lastPosition.coords.latitude, lastPosition.coords.longitude, false);
+                } else {
+                    const response = await fetch('{{ url_for("driver_go_offline") }}', {
+                        method: 'POST', credentials: 'same-origin', headers: { 'X-CSRFToken': document.querySelector('meta[name=\"csrf-token\"]').content }
+                    });
+                    if (!response.ok) throw new Error('Could not update availability.');
+                }
+                setStatus('You are offline. Your location is no longer shown to patients.', false);
+                details.textContent = 'Location sharing is stopped.';
+            } catch (error) {
+                setStatus(error.message, false);
+            }
+        });
+
+        async function loadAssignments() {
+            const box = document.getElementById('assignmentList');
+            try {
+                const response = await fetch('{{ url_for("driver_assignments_api") }}', {credentials:'same-origin'});
+                const data = await response.json();
+                if (!response.ok) throw new Error(data.error || 'Could not load assignments.');
+                box.replaceChildren();
+                if (!data.assignments.length) { box.textContent='No active assignments right now.'; return; }
+                data.assignments.forEach(item => {
+                    const card=document.createElement('div'); card.className='request-card';
+                    const h=document.createElement('h3'); h.textContent='Emergency #'+item.emergency_id+' · '+item.emergency_type;
+                    const p=document.createElement('p'); p.textContent='Pickup: '+item.pickup_address+' | Patient: '+item.patient_name+(item.patient_phone?' | Phone: '+item.patient_phone:'');
+                    const st=document.createElement('p'); st.textContent='Status: '+item.response_status;
+                    card.append(h,p,st);
+                    if(item.description) {
+                        const description=document.createElement('p');
+                        description.textContent='Emergency details: '+item.description;
+                        card.append(description);
+                    }
+                    if(item.has_attachment) {
+                        const attachment=document.createElement('a');
+                        attachment.className='btn btn-secondary';
+                        attachment.href='/driver/assignment/'+item.assignment_id+'/attachment';
+                        attachment.target='_blank';
+                        attachment.rel='noopener';
+                        attachment.textContent='View Accident Image / Attachment';
+                        card.append(attachment);
+                    } else {
+                        const noAttachment=document.createElement('p');
+                        noAttachment.className='muted-small';
+                        noAttachment.textContent='No accident image or attachment uploaded.';
+                        card.append(noAttachment);
+                    }
+                    if(item.latitude != null && item.longitude != null) {
+                        const nav=document.createElement('a');
+                        nav.className='btn btn-secondary'; nav.target='_blank'; nav.rel='noopener';
+                        nav.href='https://www.google.com/maps/dir/?api=1&destination='+encodeURIComponent(item.latitude+','+item.longitude);
+                        nav.textContent='Navigate to Patient'; card.append(nav);
+                    }
+                    if(item.response_status==='pending') ['accept','reject'].forEach(action=>{
+                        const form=document.createElement('form'); form.method='POST';
+                        form.action='/driver/assignment/'+item.assignment_id+'/'+action;
+                        form.style.display='inline-block'; form.style.marginRight='10px';
+                        const token=document.createElement('input'); token.type='hidden'; token.name='csrf_token'; token.value=document.querySelector('meta[name=\"csrf-token\"]').content; form.append(token);
+                        const button=document.createElement('button'); button.type='submit';
+                        button.textContent=action==='accept'?'Accept Request':'Reject Request';
+                        if(action==='reject') button.className='btn-secondary';
+                        form.append(button); card.append(form);
+                    });
+                    if(item.response_status==='accepted') {
+                        const current = item.request_status || 'accepted';
+                        const transitions = {accepted:['on_the_way'], on_the_way:['arrived'], arrived:['completed']};
+                        const next = (transitions[current] || [])[0];
+                        if(next) {
+                            const button=document.createElement('button');
+                            button.type='button';
+                            button.textContent=({on_the_way:'Mark On the Way', arrived:'Mark Arrived', completed:'Mark Completed'})[next];
+                            button.addEventListener('click', async () => {
+                                button.disabled=true;
+                                try {
+                                    const response=await fetch('/driver/assignment/'+item.assignment_id+'/status', {
+                                        method:'POST', credentials:'same-origin',
+                                        headers:{'Content-Type':'application/json','X-CSRFToken':document.querySelector('meta[name=\"csrf-token\"]').content}, body:JSON.stringify({status:next})
+                                    });
+                                    const result=await response.json();
+                                    if(!response.ok) throw new Error(result.error || 'Status update failed');
+                                    await loadAssignments();
+                                } catch(error) { alert(error.message); button.disabled=false; }
+                            });
+                            card.append(button);
+                        }
+                    }
+                    box.append(card);
+                });
+            } catch(error) { box.textContent=error.message; }
+        }
+        loadAssignments();
+        window.setInterval(loadAssignments,5000);
+
+        window.addEventListener('beforeunload', () => {
+            if (watchId !== null) navigator.geolocation.clearWatch(watchId);
+        });
+    })();
+    </script>
+</body>
+</html>

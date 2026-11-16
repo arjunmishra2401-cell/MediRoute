@@ -1,0 +1,7 @@
+<!doctype html><html lang="en"><head>
+    <meta name="csrf-token" content="{{ csrf_token }}"><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1"><title>Trip History | MediRoute</title><link rel="stylesheet" href="{{ url_for('static', filename='css/style.css') }}"></head><body>
+<a class="home-nav-button" href="{{ url_for('home') }}" aria-label="Go to home page">⌂ Home</a>
+
+<nav class="navbar"><a class="brand" href="{{ url_for('home') }}">Medi<span>Route</span></a><div class="nav-links"><a href="{{ url_for('driver_dashboard') }}">Dashboard</a></div></nav>
+<main class="container"><header class="page-header"><h1>Completed Trips</h1><p>Your previous ambulance assignments.</p></header>
+{% for trip in trips %}<article class="request-card" style="margin:12px 0"><h3>Trip #{{ trip.assignment_id }} · Request #{{ trip.emergency_id }}</h3><p><strong>Patient:</strong> {{ trip.patient_name }}</p><p><strong>Pickup:</strong> {{ trip.pickup_address }}</p><p><strong>Emergency:</strong> {{ trip.emergency_type }}</p><p><strong>Status:</strong> {{ trip.status|replace('_',' ')|title }}</p><p><strong>Completed:</strong> {{ trip.completed_at }}</p></article>{% else %}<div class="empty-state"><h3>No completed trips yet</h3><p>Completed assignments will appear here.</p></div>{% endfor %}</main></body></html>

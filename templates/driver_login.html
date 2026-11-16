@@ -1,0 +1,41 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+    <meta name="csrf-token" content="{{ csrf_token }}">
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>Driver Login | MediRoute</title>
+    <link rel="stylesheet" href="{{ url_for('static', filename='css/style.css') }}">
+</head>
+<body>
+<a class="home-nav-button" href="{{ url_for('home') }}" aria-label="Go to home page">⌂ Home</a>
+
+    <nav class="navbar">
+        <a class="brand" href="{{ url_for('home') }}">Medi<span>Route</span></a>
+        <div class="nav-links"><a href="{{ url_for('login') }}">Patient Login</a></div>
+    </nav>
+    <main class="auth-container">
+        <div class="auth-card">
+            <a class="brand" href="{{ url_for('home') }}">Medi<span>Route</span></a>
+            <h2>Ambulance Driver Login</h2>
+            <p class="auth-subtitle">Sign in using the account already registered in your drivers table.</p>
+            {% if error %}<div class="error" role="alert">{{ error }}</div>{% endif %}
+            {% if success %}<div class="success" role="status">{{ success }}</div>{% endif %}
+            <form method="POST" action="{{ url_for('driver_login') }}">
+<input type="hidden" name="csrf_token" value="{{ csrf_token }}">
+                <div class="form-group">
+                    <label for="email">Driver email</label>
+                    <input type="email" id="email" name="email" required autocomplete="username">
+                </div>
+                <div class="form-group">
+                    <label for="password">Password</label>
+                    <input type="password" id="password" name="password" required autocomplete="current-password">
+                </div>
+                <button type="submit">Sign In</button>
+            </form>
+            <p class="auth-footer">New driver? <a href="{{ url_for('driver_register') }}">Create a driver account</a></p>
+            <p class="muted-small">Register first if you do not already have a driver account.</p>
+        </div>
+    </main>
+</body>
+</html>

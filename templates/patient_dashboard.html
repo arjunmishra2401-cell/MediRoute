@@ -1,0 +1,138 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+    <meta name="csrf-token" content="{{ csrf_token }}">
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+
+    <title>Patient Dashboard | MediRoute</title>
+
+    <link rel="stylesheet"
+          href="{{ url_for('static', filename='css/style.css') }}">
+</head>
+
+<body>
+<a class="home-nav-button" href="{{ url_for('home') }}" aria-label="Go to home page">⌂ Home</a>
+
+
+    <!-- Navigation -->
+    <div class="navbar">
+
+        <a class="brand" href="{{ url_for('home') }}">
+            Medi<span>Route</span>
+        </a>
+
+        <div class="nav-links">
+            <a href="{{ url_for('patient_dashboard') }}">Dashboard</a>
+
+            <a href="{{ url_for('my_requests') }}">My Requests</a><a href="{{ url_for('patient_hospitals') }}">Nearby Hospitals</a><a href="{{ url_for('patient_notifications') }}">Notifications</a>
+
+            <form method="POST"
+                  action="{{ url_for('logout') }}"
+                  style="margin: 0;">
+<input type="hidden" name="csrf_token" value="{{ csrf_token }}">
+
+                <button type="submit"
+                        class="btn-secondary"
+                        style="width: auto; margin: 0;">
+                    Logout
+                </button>
+
+            </form>
+        </div>
+
+    </div>
+
+    <!-- Dashboard Content -->
+    <div class="container">
+
+        <div class="dashboard-header">
+
+            <h1>
+                Welcome{% if name %}, {{ name }}{% endif %}!
+            </h1>
+
+            <p>
+                Your personal emergency assistance dashboard.
+                Manage and track your ambulance requests here.
+            </p>
+
+        </div>
+
+        <!-- Dashboard Cards -->
+        <div class="dashboard-grid">
+
+            <!-- Request Ambulance -->
+            <div class="dashboard-card">
+
+                <h3>Request an Ambulance</h3>
+
+                <p>
+                    Need emergency transportation?
+                    Submit a request with your pickup address
+                    and emergency details.
+                </p>
+
+                <a href="{{ url_for('emergency_request') }}"
+                   class="btn">
+                    Request Ambulance
+                </a>
+
+            </div>
+
+            <!-- Find Nearby Ambulances -->
+            <div class="dashboard-card">
+                <h3>Find Nearby Ambulances</h3>
+                <p>
+                    View available ambulances on a live map, compare distances,
+                    and call a driver directly.
+                </p>
+                <a href="{{ url_for('nearby_ambulances_page') }}" class="btn">
+                    Open Live Ambulance Map
+                </a>
+            </div>
+
+            <!-- My Requests -->
+            <div class="dashboard-card">
+
+                <h3>My Emergency Requests</h3>
+
+                <p>
+                    Review your submitted requests and check
+                    their current recorded status.
+                </p>
+
+                <a href="{{ url_for('my_requests') }}"
+                   class="btn btn-secondary">
+                    View My Requests
+                </a>
+
+            </div>
+
+        </div>
+
+        <div class="empty-state" style="margin-top: 25px;">
+
+            <h3>Your safety matters</h3>
+
+            <p>
+                Keep your pickup address accurate when submitting
+                an emergency request.
+            </p>
+
+        </div>
+
+        <p class="muted-small" style="margin-top: 20px;">
+            MediRoute is an educational prototype, not a replacement
+            for real emergency services.
+        </p>
+
+    </div>
+
+    <!-- Footer -->
+    <div class="footer">
+        <p>© 2026 MediRoute | Smart Emergency Coordination</p>
+    </div>
+
+</body>
+</html>

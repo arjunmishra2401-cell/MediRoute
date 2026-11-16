@@ -1,0 +1,24 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+    <meta name="csrf-token" content="{{ csrf_token }}">
+<meta charset="UTF-8"><meta name="viewport" content="width=device-width, initial-scale=1.0">
+<title>Admin Login | MediRoute</title>
+<link rel="stylesheet" href="{{ url_for('static', filename='css/style.css') }}">
+</head>
+<body>
+<a class="home-nav-button" href="{{ url_for('home') }}" aria-label="Go to home page">⌂ Home</a>
+
+<nav class="navbar"><a class="brand" href="{{ url_for('home') }}">Medi<span>Route</span></a></nav>
+<main class="container" style="max-width:520px;padding-top:50px">
+<section class="form-card">
+<h1>Administrator Login</h1>
+<p class="muted-small">Authorized MediRoute administrators only.</p>
+{% if error %}<div class="error" role="alert">{{ error }}</div>{% endif %}
+<form method="POST" action="{{ url_for('admin_login') }}">
+<input type="hidden" name="csrf_token" value="{{ csrf_token }}">
+<div class="form-group"><label for="email">Email</label><input id="email" name="email" type="email" required maxlength="150"></div>
+<div class="form-group"><label for="password">Password</label><input id="password" name="password" type="password" required></div>
+<button type="submit">Sign in</button>
+</form>
+</section></main></body></html>
