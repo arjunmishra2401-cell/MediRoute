@@ -1836,7 +1836,33 @@ def driver_login():
 def driver_dashboard():
     if not driver_login_required():
         return redirect(url_for("driver_login"))
-    return render_template("driver_dashboard.html", name=session.get("driver_name", "Driver"))
+
+    # Preserve the driver's chosen online state across the POST/redirect after
+    # accepting an assignment. GPS sharing resumes in the browser and immediately
+    # refreshes the stored coordinates/heartbeat.
+    db = get_db_connection()
+    cursor = db.cursor(dictionary=True)
+    try:
+        cursor.execute("""
+            SELECT is_online
+            FROM ambulance_locations
+            WHERE driver_id = %s
+            LIMIT 1
+        """, (session["driver_id"],))
+        location_state = cursor.fetchone()
+        driver_is_online = bool(
+            location_state
+            and location_state["is_online"]
+        )
+    finally:
+        cursor.close()
+        db.close()
+
+    return render_template(
+        "driver_dashboard.html",
+        name=session.get("driver_name", "Driver"),
+        driver_is_online=driver_is_online
+    )
 
 
 @app.route("/driver/logout", methods=["POST"])

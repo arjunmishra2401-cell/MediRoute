@@ -61,7 +61,9 @@ fetch('/api/driver/performance',{credentials:'same-origin'}).then(r=>r.json()).t
         const status = document.getElementById('driverStatus');
         const details = document.getElementById('gpsDetails');
         let watchId = null;
-        let online = false;
+        // Restore the GPS watch after accepting a request (the accept action
+        // performs a POST/redirect and reloads this page).
+        let online = {{ 'true' if driver_is_online else 'false' }};
         let lastPosition = null;
 
         async function postLocation(latitude, longitude, isOnline) {
@@ -176,7 +178,18 @@ fetch('/api/driver/performance',{credentials:'same-origin'}).then(r=>r.json()).t
                     if(item.latitude != null && item.longitude != null) {
                         const nav=document.createElement('a');
                         nav.className='btn btn-secondary'; nav.target='_blank'; nav.rel='noopener';
-                        nav.href='https://www.google.com/maps/dir/?api=1&destination='+encodeURIComponent(item.latitude+','+item.longitude);
+                        const patientDestination = Number(item.latitude) + ',' + Number(item.longitude);
+                        nav.href='https://www.google.com/maps/dir/?api=1&destination='+encodeURIComponent(patientDestination)+'&travelmode=driving';
+                        nav.addEventListener('click', event => {
+                            // Use the driver's latest GPS fix as the route origin.
+                            // This avoids Google Maps choosing a stale/default origin.
+                            if (lastPosition && Number.isFinite(lastPosition.coords.latitude) &&
+                                Number.isFinite(lastPosition.coords.longitude)) {
+                                nav.href = 'https://www.google.com/maps/dir/?api=1&origin=' +
+                                    encodeURIComponent(lastPosition.coords.latitude + ',' + lastPosition.coords.longitude) +
+                                    '&destination=' + encodeURIComponent(patientDestination) + '&travelmode=driving';
+                            }
+                        });
                         nav.textContent='Navigate to Patient'; card.append(nav);
                     }
                     if(item.response_status==='pending') ['accept','reject'].forEach(action=>{
@@ -218,6 +231,13 @@ fetch('/api/driver/performance',{credentials:'same-origin'}).then(r=>r.json()).t
         }
         loadAssignments();
         window.setInterval(loadAssignments,5000);
+
+        // The assignment acceptance route redirects back to this dashboard.
+        // Resume GPS sharing when the database confirms a recent online heartbeat.
+        if (online) {
+            setStatus('Restoring your online status and GPS sharing…', true);
+            startWatching();
+        }
 
         window.addEventListener('beforeunload', () => {
             if (watchId !== null) navigator.geolocation.clearWatch(watchId);
